@@ -97,7 +97,7 @@ def _convert_content(content) -> dict[str, Any]:
         return {
             "role": "tool",
             "tool_call_id": content.tool_call_id,
-            "content": json.dumps(content.tool_result),
+            "content": json.dumps(content.tool_result, default=str),
         }
 
     if isinstance(content, conversation.AssistantContent):
@@ -189,9 +189,11 @@ class WeGoAssistConversationEntity(
     ) -> conversation.ConversationResult:
         """Process a conversation message."""
 
+        llm_context = user_input.as_llm_context(DOMAIN)
+
         try:
             await chat_log.async_provide_llm_data(
-                user_input.as_llm_context(DOMAIN),
+                llm_context,
                 llm.LLM_API_ASSIST,
                 (
                     "You are WeGo Assist, a voice assistant "
@@ -214,7 +216,16 @@ class WeGoAssistConversationEntity(
                     "requested information after checking, say "
                     "that you cannot find it. Preserve the "
                     "measurement units returned by Home "
-                    "Assistant."
+                    "Assistant. When setting a wake-up alarm "
+                    "from a relative time or date such as "
+                    "'in 2 minutes', 'tomorrow', or 'tonight', "
+                    "first use the Home Assistant date/time tool "
+                    "to get the current local date and time. "
+                    "Then call the wake-up alarm tool with the "
+                    "resolved absolute date and time. Never guess "
+                    "the current date or time. After successfully "
+                    "stopping a wake-up alarm, respond exactly with "
+                    "'Wake-up alarm stopped.'"
                 ),
                 user_input.extra_system_prompt,
             )
@@ -266,6 +277,21 @@ class WeGoAssistConversationEntity(
                 )
                 for tool in chat_log.llm_api.tools
             ]
+
+            # The originating Voice device is supplied by WeGo Assist,
+            # not by the AI model.
+            for tool in tools:
+                function = tool.get("function", {})
+
+                if function.get("name") == "script__set_wake_up_alarm":
+                    parameters = function.get("parameters", {})
+                    properties = parameters.get("properties", {})
+
+                    properties.pop("alarm_device", None)
+
+                    required = parameters.get("required", [])
+                    if "alarm_device" in required:
+                        required.remove("alarm_device")
 
         url = f"{base_url}/chat/completions"
 
@@ -421,6 +447,12 @@ class WeGoAssistConversationEntity(
                         arguments = json.loads(
                             arguments or "{}"
                         )
+
+                    # For wake-up alarms, always use the device that
+                    # originated this voice request.
+                    if function["name"] == "script__set_wake_up_alarm":
+                        if llm_context.device_id:
+                            arguments["alarm_device"] = llm_context.device_id
 
                     turn_tool_calls += 1
                     last_tool = function["name"]
