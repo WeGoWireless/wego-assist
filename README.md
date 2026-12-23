@@ -1,20 +1,20 @@
 # WeGo Assist
 
 WeGo Assist is a Home Assistant custom conversation integration for local AI
-models served by LM Studio.
+models served by WeGo AI Studio or LM Studio.
 
-It connects Home Assistant directly to LM Studio's OpenAI-compatible API and
+It connects Home Assistant directly to the selected local server's OpenAI-compatible API and
 uses Home Assistant's native Assist LLM API for device control, current state
 queries, and other Home Assistant tools.
 
 ## Features
 
-- Local AI conversation through LM Studio
+- Local AI conversation through WeGo AI Studio or LM Studio
 - Home Assistant native Assist tool support
 - Device control and live Home Assistant state queries
-- Configurable LM Studio URL and conversation model
-- Automatic model discovery from LM Studio
-- LM Studio connection and loaded-model diagnostics
+- Configurable AI server URL, optional Bearer API key and conversation model
+- Live model discovery from the selected server
+- AI server connection and loaded-model diagnostics
 - AI timing, payload, tool-call, and iteration diagnostics
 - Configurable request and AI response timeouts
 - Optional metadata-only debug logging
@@ -24,7 +24,7 @@ queries, and other Home Assistant tools.
 ## Requirements
 
 - Home Assistant 2026.9-era LLM APIs
-- LM Studio with its local API server enabled
+- WeGo AI Studio or LM Studio with its local API server enabled
 - A model capable of reliable tool/function calling is recommended
 
 WeGo Assist has primarily been developed and tested with Qwen3 8B.
@@ -59,21 +59,46 @@ Restart Home Assistant, then add **WeGo Assist** from
 
 No `configuration.yaml` entry is required.
 
-## Configuration
+## Upgrade from 0.2.0 and configuration
 
-Integration options include:
+Back up the existing custom component. Update through HACS or replace the files in
+`/config/custom_components/wego_assist` with the complete integration from this release,
+then restart Home Assistant.
+Do not remove the existing integration entry or voice pipeline. Existing
+stored URL/model keys, unique entity IDs and the conversation agent are retained.
 
-- LM Studio URL
-- Conversation model
-- LM Studio request timeout
-- AI response timeout
-- Debug logging
+In Settings > Devices & services > WeGo Assist > Configure:
 
-Example LM Studio API URL:
+1. Enter the desired OpenAI-compatible URL, e.g. WeGo AI Studio:
+   `http://192.168.1.100:1235/v1` (not llama.cpp port 18080).
+2. Paste the Studio API token in the optional API key field. In Studio,
+   allow the actual Home Assistant source IPv4 on the API Server tab.
+   If you deliberately exempted that exact IP you may instead leave the key blank.
+3. Keep your request/AI timeouts and debug option as desired.
+4. Submit. The integration requests /models from the new endpoint with
+   the supplied credentials and offers the available model IDs.
+5. Choose **wego-local** for Studio, or an installed LM Studio model ID.
+   Save. The integration reloads to apply changes.
 
-    http://192.168.1.100:1234/v1
+For LM Studio, use e.g. `http://192.168.1.100:1234/v1` and its API key only
+if required. Leave a blank key when the server does not require one.
+A blank field retains the old key only for the unchanged URL;
+check **Clear saved API key** to remove it. A URL change never automatically
+reuses the saved token. New passwords are masked in the form but stored in
+Home Assistant's local configuration, not encrypted by this integration.
+Do not post configuration backups, keys or screenshots showing the token.
+HTTP is not encrypted on the LAN; keep it private and firewall-restricted.
 
-Change the address to match your LM Studio server.
+A selected model must remain available. WeGo AI Studio exposes the manually
+loaded model as wego-local; choosing that name does not load another GGUF.
+LM Studio retains available/loaded model diagnostics through its optional
+native API; other compatible servers may report loaded-model status unknown.
+
+When testing voice, ask time first, then a public current-information question
+(e.g. latest Home Assistant release with sources) with Studio's API web search
+enabled. Confirm the Studio Web Search tab shows the request. Test a read-only
+Home Assistant state question before a device command. Existing voice tool,
+wake-up alarm routing, and iteration limits remain in the integration.
 
 ## Voice Assistants
 
@@ -331,7 +356,7 @@ This prevents the local AI model from guessing the current date or time.
 
 ## Diagnostics
 
-WeGo Assist provides diagnostic entities for LM Studio connectivity, latency,
+WeGo Assist provides diagnostic entities for AI server connectivity, latency,
 available and loaded models, AI response timing, request and conversation
 payload sizes, message and tool counts, tool calls, iterations, and the last
 Home Assistant tool used.
@@ -344,7 +369,7 @@ intentionally log Home Assistant tool arguments or entity state values.
 
 ## Status
 
-WeGo Assist is currently version **0.2.0** and should be considered
+WeGo Assist is currently version **0.3.0** and should be considered
 experimental. It is being developed against Home Assistant 2026.9-era LLM
 APIs, which may change in future Home Assistant releases.
 

@@ -3,22 +3,20 @@
 import logging
 import time
 
-import aiohttp
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .api_client import entry_settings, request_json, select_model
 
 from .const import (
     CONF_AI_TIMEOUT,
     CONF_LM_STUDIO_URL,
-    CONF_MODEL,
-    CONF_REQUEST_TIMEOUT,
     DEFAULT_AI_TIMEOUT,
     DEFAULT_LM_STUDIO_URL,
-    DEFAULT_MODEL,
-    DEFAULT_REQUEST_TIMEOUT,
     DOMAIN,
 )
 from .coordinator import WeGoAssistCoordinator
@@ -58,15 +56,11 @@ async def async_setup_entry(
 
         prompt = call.data[ATTR_PROMPT]
 
-        base_url = entry.options.get(
+        settings = entry_settings(entry)
+        base_url = settings.get(
             CONF_LM_STUDIO_URL,
             DEFAULT_LM_STUDIO_URL,
         ).rstrip("/")
-
-        timeout = entry.options.get(
-            CONF_REQUEST_TIMEOUT,
-            DEFAULT_REQUEST_TIMEOUT,
-        )
 
         models = (
             coordinator.data.get("models", [])
@@ -77,20 +71,14 @@ async def async_setup_entry(
         if not models:
             _LOGGER.error(
                 "WeGo Assist test prompt failed: "
-                "LM Studio returned no models"
+                "AI server returned no models"
             )
             return
 
-        # Use the configured conversation model when available.
-        selected_model = entry.options.get(
-            CONF_MODEL,
-            DEFAULT_MODEL,
-        )
-        model = (
-            selected_model
-            if selected_model in models
-            else models[0]
-        )
+        model = select_model(settings, models)
+        if not model:
+            _LOGGER.error("WeGo Assist selected model is unavailable")
+            return
 
         url = f"{base_url}/chat/completions"
 
@@ -108,23 +96,12 @@ async def async_setup_entry(
         start = time.monotonic()
 
         try:
-            ai_timeout = entry.options.get(
+            ai_timeout = settings.get(
                 CONF_AI_TIMEOUT,
                 DEFAULT_AI_TIMEOUT,
             )
-            client_timeout = aiohttp.ClientTimeout(
-                total=ai_timeout
-            )
-
-            async with aiohttp.ClientSession(
-                timeout=client_timeout
-            ) as session:
-                async with session.post(
-                    url,
-                    json=payload,
-                ) as response:
-                    response.raise_for_status()
-                    result = await response.json()
+            result = await request_json(
+                async_get_clientsession(hass), "POST", url, settings, ai_timeout, payload)
 
             elapsed_ms = round(
                 (time.monotonic() - start) * 1000
@@ -141,9 +118,7 @@ async def async_setup_entry(
             )
 
         except Exception:
-            _LOGGER.exception(
-                "WeGo Assist test prompt failed"
-            )
+            _LOGGER.warning("WeGo Assist test prompt failed")
 
     if not hass.services.has_service(
         DOMAIN,
@@ -160,7 +135,13 @@ async def async_setup_entry(
             ),
         )
 
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass, entry):
+    """Refresh model discovery and conversation after configuration changes."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(

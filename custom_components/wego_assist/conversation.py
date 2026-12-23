@@ -7,7 +7,6 @@ import logging
 import time
 from typing import Any
 
-import aiohttp
 import probatio
 
 from homeassistant.components import conversation
@@ -18,15 +17,14 @@ from homeassistant.helpers import llm
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .api_client import APIError, entry_settings, request_json, select_model
 from .const import (
     CONF_AI_TIMEOUT,
     CONF_DEBUG_LOGGING,
     CONF_LM_STUDIO_URL,
-    CONF_MODEL,
     DEFAULT_AI_TIMEOUT,
     DEFAULT_DEBUG_LOGGING,
     DEFAULT_LM_STUDIO_URL,
-    DEFAULT_MODEL,
     DOMAIN,
 )
 from .coordinator import WeGoAssistCoordinator
@@ -232,7 +230,8 @@ class WeGoAssistConversationEntity(
         except conversation.ConverseError as err:
             return err.as_conversation_result()
 
-        base_url = self.entry.options.get(
+        settings = entry_settings(self.entry)
+        base_url = settings.get(
             CONF_LM_STUDIO_URL,
             DEFAULT_LM_STUDIO_URL,
         ).rstrip("/")
@@ -243,12 +242,12 @@ class WeGoAssistConversationEntity(
             else []
         )
 
-        if not models:
+        if not models or not select_model(settings, models):
             response = conversation.intent.IntentResponse(
                 language=user_input.language
             )
             response.async_set_speech(
-                "LM Studio is connected but no model is available."
+                "The selected AI model is unavailable. Check the AI server and WeGo Assist configuration."
             )
 
             return conversation.ConversationResult(
@@ -256,16 +255,7 @@ class WeGoAssistConversationEntity(
                 conversation_id=user_input.conversation_id,
             )
 
-        selected_model = self.entry.options.get(
-            CONF_MODEL,
-            DEFAULT_MODEL,
-        )
-
-        model = (
-            selected_model
-            if selected_model in models
-            else models[0]
-        )
+        model = select_model(settings, models)
 
         tools = None
 
@@ -297,15 +287,14 @@ class WeGoAssistConversationEntity(
 
         session = async_get_clientsession(self.hass)
 
-        ai_timeout = self.entry.options.get(
+        ai_timeout = settings.get(
             CONF_AI_TIMEOUT,
             DEFAULT_AI_TIMEOUT,
         )
-        debug_logging = self.entry.options.get(
+        debug_logging = settings.get(
             CONF_DEBUG_LOGGING,
             DEFAULT_DEBUG_LOGGING,
         )
-        timeout = aiohttp.ClientTimeout(total=ai_timeout)
 
         agent_id = self.entity_id or DOMAIN
 
@@ -392,22 +381,13 @@ class WeGoAssistConversationEntity(
                     }
                 )
 
-                async with session.post(
-                    url,
-                    json=payload,
-                    timeout=timeout,
-                ) as http_response:
-                    http_response.raise_for_status()
-                    result = await http_response.json()
+                result = await request_json(session, "POST", url, settings, ai_timeout, payload)
 
                 message = result["choices"][0]["message"]
 
                 if debug_logging:
                     response_content = message.get("content")
-                    response_tool_calls = message.get(
-                        "tool_calls",
-                        [],
-                    )
+                    response_tool_calls = message.get("tool_calls") or []
 
                     _LOGGER.info(
                         "AI response metadata: iteration=%s "
@@ -433,10 +413,7 @@ class WeGoAssistConversationEntity(
 
                 tool_inputs = []
 
-                for tool_call in message.get(
-                    "tool_calls",
-                    [],
-                ):
+                for tool_call in (message.get("tool_calls") or []):
                     function = tool_call["function"]
                     arguments = function.get(
                         "arguments",
@@ -507,16 +484,18 @@ class WeGoAssistConversationEntity(
                     final_content
                 )
 
-        except Exception:
-            _LOGGER.exception(
-                "WeGo Assist conversation request failed"
-            )
+        except Exception as err:
+            # Never log response bodies, headers or tool arguments.
+            if isinstance(err, APIError):
+                _LOGGER.warning("WeGo Assist request failed: %s", err)
+            else:
+                _LOGGER.warning("WeGo Assist conversation request failed")
 
             final_content = conversation.AssistantContent(
                 agent_id=agent_id,
                 content=(
                     "I had a problem communicating with "
-                    "LM Studio or Home Assistant."
+                    "the AI server or Home Assistant."
                 ),
             )
 

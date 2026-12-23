@@ -2,30 +2,74 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up WeGo Assist",
-        "description": "Set up the WeGo Assist local AI integration."
+        "title": "Connect to local AI server",
+        "description": "Enter the OpenAI-compatible API URL. The next step discovers the models using these credentials. Leave the key blank to keep it on an unchanged URL, or to connect without authentication.",
+        "data": {
+          "lm_studio_url": "AI server API URL",
+          "api_key": "API key (optional)",
+          "clear_api_key": "Clear saved API key",
+          "request_timeout": "Connection timeout (seconds)",
+          "ai_timeout": "AI response timeout (seconds)",
+          "debug_logging": "Enable debug logging"
+        },
+        "data_description": {
+          "lm_studio_url": "For WeGo AI Studio use http://192.168.1.100:1235/v1. For LM Studio use its OpenAI-compatible /v1 endpoint.",
+          "api_key": "Paste the server's token if required. The saved key is not displayed or reused after a URL change.",
+          "clear_api_key": "Use no key for the existing server unless you enter a replacement."
+        }
+      },
+      "model": {
+        "title": "Select conversation model",
+        "description": "Choose a model advertised by the connected AI server. WeGo AI Studio advertises its currently loaded model.",
+        "data": {
+          "model": "Conversation model"
+        }
       }
+    },
+    "error": {
+      "invalid_connection": "Invalid URL or API key.",
+      "invalid_auth": "Access denied. Check API key and server IP allowlist.",
+      "cannot_connect": "Cannot contact the AI server. Check the address and server status.",
+      "no_models": "No models found. Load a model and try again.",
+      "invalid_model": "Select an available model."
+    },
+    "abort": {
+      "already_configured": "WeGo Assist is already configured."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "WeGo Assist Options",
+        "title": "Connect to local AI server",
+        "description": "Enter the OpenAI-compatible API URL. The next step discovers the models using these credentials. Leave the key blank to keep it on an unchanged URL, or to connect without authentication.",
         "data": {
-          "lm_studio_url": "LM Studio URL",
-          "model": "Conversation Model",
-          "request_timeout": "LM Studio Request Timeout",
-          "ai_timeout": "AI Response Timeout",
-          "debug_logging": "Enable Debug Logging"
+          "lm_studio_url": "AI server API URL",
+          "api_key": "API key (optional)",
+          "clear_api_key": "Clear saved API key",
+          "request_timeout": "Connection timeout (seconds)",
+          "ai_timeout": "AI response timeout (seconds)",
+          "debug_logging": "Enable debug logging"
         },
         "data_description": {
-          "lm_studio_url": "URL of the LM Studio OpenAI-compatible API.",
-          "model": "LM Studio model used for Home Assistant conversations.",
-          "request_timeout": "Timeout in seconds for LM Studio connection and health checks.",
-          "ai_timeout": "Maximum time in seconds to wait for an AI response.",
-          "debug_logging": "Enable additional WeGo Assist diagnostic messages in the Home Assistant log."
+          "lm_studio_url": "For WeGo AI Studio use http://192.168.1.100:1235/v1. For LM Studio use its OpenAI-compatible /v1 endpoint.",
+          "api_key": "Paste the server's token if required. The saved key is not displayed or reused after a URL change.",
+          "clear_api_key": "Use no key for the existing server unless you enter a replacement."
+        }
+      },
+      "model": {
+        "title": "Select conversation model",
+        "description": "Choose a model advertised by the connected AI server. WeGo AI Studio advertises its currently loaded model.",
+        "data": {
+          "model": "Conversation model"
         }
       }
+    },
+    "error": {
+      "invalid_connection": "Invalid URL or API key.",
+      "invalid_auth": "Access denied. Check API key and server IP allowlist.",
+      "cannot_connect": "Cannot contact the AI server. Check the address and server status.",
+      "no_models": "No models found. Load a model and try again.",
+      "invalid_model": "Select an available model."
     }
   }
 }

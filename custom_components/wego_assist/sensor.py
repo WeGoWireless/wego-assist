@@ -139,7 +139,7 @@ class WeGoAssistLatencySensor(
     """LM Studio API latency."""
 
     _attr_has_entity_name = True
-    _attr_name = "LM Studio Latency"
+    _attr_name = "AI Server Latency"
     _attr_native_unit_of_measurement = UnitOfTime.MILLISECONDS
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:speedometer"
@@ -185,7 +185,7 @@ class WeGoAssistModelsSensor(
     """LM Studio available models."""
 
     _attr_has_entity_name = True
-    _attr_name = "LM Studio Models"
+    _attr_name = "AI Server Models"
     _attr_icon = "mdi:brain"
 
     def __init__(
@@ -245,7 +245,7 @@ class WeGoAssistLoadedModelsSensor(
     """LM Studio currently loaded LLMs."""
 
     _attr_has_entity_name = True
-    _attr_name = "LM Studio Loaded Models"
+    _attr_name = "AI Server Loaded Models"
     _attr_icon = "mdi:memory"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -269,12 +269,8 @@ class WeGoAssistLoadedModelsSensor(
         if not self.coordinator.data:
             return None
 
-        return len(
-            self.coordinator.data.get(
-                "loaded_models",
-                [],
-            )
-        )
+        loaded = self.coordinator.data.get("loaded_models")
+        return len(loaded) if loaded is not None else None
 
     @property
     def extra_state_attributes(self):

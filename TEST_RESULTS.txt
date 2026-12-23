@@ -1,0 +1,11 @@
+WeGo Assist 0.3.0 — development verification
+
+10 Python API-client tests passed (including real loopback HTTP fixtures).
+All integration Python files compiled successfully.
+Coverage includes optional bearer authentication, authenticated model discovery
+and chat, keyless endpoint compatibility, unauthorized responses, redirects,
+response limits, credential retention/clearing, URL and model validation.
+
+Home Assistant itself was not available in this test environment.
+Config flow, entity setup, existing voice tools and a complete conversation
+with a real model require validation on the user's system.

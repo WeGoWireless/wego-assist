@@ -41,7 +41,7 @@ class WeGoAssistLMStudioBinarySensor(
     """LM Studio connection sensor."""
 
     _attr_has_entity_name = True
-    _attr_name = "LM Studio"
+    _attr_name = "AI Server"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
 
     def __init__(
